@@ -1,156 +1,325 @@
-﻿import streamlit as st
-from streamlit_autorefresh import st_autorefresh
-from scapy.all import sniff, IP, TCP, UDP
-from collections import deque
-from threading import Thread, Lock
+﻿
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+import random
 from datetime import datetime
-import time
-import csv
-import os
 
-st.set_page_config(page_title="AI-IDS Security Monitor", layout="wide")
-st.title("AI-IDS: Live Security Monitor")
-st.caption("Live packet monitoring with alert history and CSV logging.")
+# ---------------- PAGE CONFIG ----------------
 
-ALERT_FILE = "security_alerts.csv"
-ALERT_FIELDS = ["Time", "Source IP", "Alert", "Status"]
+st.set_page_config(
+    page_title="AI-IDS | Security Dashboard",
+    page_icon="🛡️",
+    layout="wide"
+)
 
-if not os.path.exists(ALERT_FILE):
-    with open(ALERT_FILE, "w", newline="", encoding="utf-8") as f:
-        csv.DictWriter(f, fieldnames=ALERT_FIELDS).writeheader()
+# ---------------- CUSTOM CSS ----------------
+
+st.markdown("""
+<style>
+
+.stApp {
+    background-color: #080e1a;
+    color: white;
+}
+
+[data-testid="stSidebar"] {
+    background-color: #101a2b;
+}
+
+h1, h2, h3 {
+    color: #e8f4ff;
+}
+
+.metric-card {
+    background: linear-gradient(135deg, #14243a, #101827);
+    padding: 22px;
+    border-radius: 12px;
+    border: 1px solid #203b55;
+    margin-bottom: 10px;
+}
+
+.metric-title {
+    color: #9aafc7;
+    font-size: 14px;
+}
+
+.metric-value {
+    color: #00e5ff;
+    font-size: 30px;
+    font-weight: bold;
+}
+
+.status-online {
+    color: #00ff99;
+    font-weight: bold;
+}
+
+div[data-testid="stDataFrame"] {
+    border: 1px solid #203b55;
+    border-radius: 10px;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+# ---------------- SIDEBAR ----------------
+
+st.sidebar.title("🛡️ AI-IDS")
+st.sidebar.caption("AI Intrusion Detection System")
+
+page = st.sidebar.radio(
+    "NAVIGATION",
+    [
+        "Dashboard",
+        "Live Monitoring",
+        "Attack Detection",
+        "Packet Logs",
+        "About Project"
+    ]
+)
+
+st.sidebar.markdown("---")
+st.sidebar.markdown("### SYSTEM STATUS")
+st.sidebar.markdown(
+    '<p class="status-online">● Dashboard Online</p>',
+    unsafe_allow_html=True
+)
+st.sidebar.caption("AI Engine: Demo Mode")
+
+
+# ---------------- DEMO DATA ----------------
 
 if "packets" not in st.session_state:
-    st.session_state.packets = deque(maxlen=1000)
-    st.session_state.alerts = deque(maxlen=200)
-    st.session_state.lock = Lock()
-    st.session_state.started = False
-    st.session_state.packet_times = {}
-    st.session_state.alerted_ips = set()
-
-packets = st.session_state.packets
-alerts = st.session_state.alerts
-lock = st.session_state.lock
-packet_times = st.session_state.packet_times
-alerted_ips = st.session_state.alerted_ips
-
-def capture_packet(packet):
-    if IP not in packet:
-        return
-
-    now = time.time()
-    src = packet[IP].src
-
-    if TCP in packet:
-        protocol = "TCP"
-    elif UDP in packet:
-        protocol = "UDP"
-    else:
-        protocol = "Other"
-
-    with lock:
-        times = packet_times.setdefault(src, deque())
-        times.append(now)
-
-        while times and now - times[0] > 10:
-            times.popleft()
-
-        rate = len(times)
-        status = "WARNING: High packet rate" if rate >= 100 else "Normal"
-
-        packets.appendleft({
+    st.session_state.packets = [
+        {
             "Time": datetime.now().strftime("%H:%M:%S"),
-            "Source": src,
-            "Destination": packet[IP].dst,
-            "Protocol": protocol,
-            "Size (bytes)": len(packet),
-            "Source packets / 10 sec": rate,
-            "Status": status
+            "Source IP": "192.168.1.10",
+            "Destination IP": "192.168.1.1",
+            "Protocol": "TCP",
+            "Prediction": "BENIGN",
+            "Size": 512
+        },
+        {
+            "Time": datetime.now().strftime("%H:%M:%S"),
+            "Source IP": "192.168.1.20",
+            "Destination IP": "192.168.1.1",
+            "Protocol": "UDP",
+            "Prediction": "DDoS",
+            "Size": 1024
+        },
+        {
+            "Time": datetime.now().strftime("%H:%M:%S"),
+            "Source IP": "192.168.1.15",
+            "Destination IP": "192.168.1.1",
+            "Protocol": "TCP",
+            "Prediction": "BENIGN",
+            "Size": 256
+        }
+    ]
+
+df = pd.DataFrame(st.session_state.packets)
+
+total_packets = len(df)
+attacks = int((df["Prediction"] != "BENIGN").sum())
+benign = total_packets - attacks
+security_score = max(0, 100 - attacks * 10)
+
+
+# ---------------- DASHBOARD ----------------
+
+if page == "Dashboard":
+
+    st.title("🛡️ AI Intrusion Detection Dashboard")
+    st.caption("Real-Time Network Security Monitoring")
+
+    st.markdown(
+        f"Last Updated: {datetime.now().strftime('%d %B %Y | %H:%M:%S')}"
+    )
+
+    st.markdown("### NETWORK OVERVIEW")
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    with c1:
+        st.markdown(f"""
+        <div class="metric-card">
+        <div class="metric-title">TOTAL PACKETS</div>
+        <div class="metric-value">{total_packets}</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with c2:
+        st.markdown(f"""
+        <div class="metric-card">
+        <div class="metric-title">BENIGN TRAFFIC</div>
+        <div class="metric-value">{benign}</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with c3:
+        st.markdown(f"""
+        <div class="metric-card">
+        <div class="metric-title">THREATS DETECTED</div>
+        <div class="metric-value" style="color:#ff4b6e">{attacks}</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with c4:
+        st.markdown(f"""
+        <div class="metric-card">
+        <div class="metric-title">SECURITY SCORE</div>
+        <div class="metric-value" style="color:#00ff99">{security_score}%</div>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("### NETWORK ANALYTICS")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.subheader("Protocol Distribution")
+
+        protocol_data = df["Protocol"].value_counts().reset_index()
+        protocol_data.columns = ["Protocol", "Count"]
+
+        fig = px.pie(
+            protocol_data,
+            names="Protocol",
+            values="Count",
+            hole=0.65,
+            color_discrete_sequence=["#00d4ff", "#00ff99", "#ff4b6e"]
+        )
+
+        fig.update_layout(
+            paper_bgcolor="#101a2b",
+            plot_bgcolor="#101a2b",
+            font_color="white"
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+    with col2:
+        st.subheader("Traffic Overview")
+
+        traffic_data = pd.DataFrame({
+            "Time": list(range(1, 11)),
+            "Packets": [random.randint(10, 100) for _ in range(10)]
         })
 
-        if rate >= 100 and src not in alerted_ips:
-            alerted_ips.add(src)
-            alert = {
-                "Time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                "Source IP": src,
-                "Alert": "100 or more packets within 10 seconds",
-                "Status": "Needs investigation"
-            }
-            alerts.appendleft(alert)
-
-            try:
-                with open(ALERT_FILE, "a", newline="", encoding="utf-8") as f:
-                    csv.DictWriter(f, fieldnames=ALERT_FIELDS).writerow(alert)
-            except OSError:
-                pass
-
-def start_capture():
-    try:
-        sniff(prn=capture_packet, store=False)
-    except Exception as e:
-        with lock:
-            alerts.appendleft({
-                "Time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                "Source IP": "System",
-                "Alert": str(e)[:150],
-                "Status": "Capture error"
-            })
-
-if not st.session_state.started:
-    st.session_state.started = True
-    Thread(target=start_capture, daemon=True).start()
-
-st_autorefresh(interval=1000, key="live_refresh")
-
-with lock:
-    recent = list(packets)
-    alert_history = list(alerts)
-    rates = {ip: len(times) for ip, times in packet_times.items()}
-
-a, b, c = st.columns(3)
-a.metric("Packets stored", len(recent))
-b.metric("TCP packets", sum(p["Protocol"] == "TCP" for p in recent))
-c.metric("UDP packets", sum(p["Protocol"] == "UDP" for p in recent))
-
-st.subheader("Security status")
-if alert_history:
-    st.warning(f"{len(alert_history)} alert record(s) in this session.")
-else:
-    st.success("No high packet-rate alerts recorded in this session.")
-
-st.subheader("Recent live traffic")
-if recent:
-    st.dataframe(recent, use_container_width=True, hide_index=True)
-else:
-    st.info("Waiting for packets. Open a website to generate traffic.")
-
-st.subheader("Alert history")
-if alert_history:
-    st.dataframe(alert_history, use_container_width=True, hide_index=True)
-else:
-    st.info("No alerts yet. The threshold is for demonstration only.")
-
-st.subheader("Saved alert log")
-if os.path.exists(ALERT_FILE):
-    with open(ALERT_FILE, "rb") as f:
-        st.download_button(
-            "Download security_alerts.csv",
-            data=f.read(),
-            file_name="security_alerts.csv",
-            mime="text/csv"
+        fig = px.area(
+            traffic_data,
+            x="Time",
+            y="Packets",
+            color_discrete_sequence=["#00d4ff"]
         )
-    st.caption(f"Log file location: {os.path.abspath(ALERT_FILE)}")
 
-st.subheader("Top source packet rates")
-if rates:
+        fig.update_layout(
+            paper_bgcolor="#101a2b",
+            plot_bgcolor="#101a2b",
+            font_color="white"
+        )
+
+        st.plotly_chart(fig, use_container_width=True)
+
+    st.markdown("### RECENT NETWORK ACTIVITY")
+
     st.dataframe(
-        [{"Source IP": ip, "Packets in last 10 sec": count}
-         for ip, count in sorted(rates.items(), key=lambda item: item[1], reverse=True)[:10]],
+        df,
         use_container_width=True,
         hide_index=True
     )
 
-st.caption(
-    "Alerts are logged once per source IP per session when the source reaches "
-    "100 packets within 10 seconds. This heuristic is not proof of an attack. "
-    "The CSV persists across restarts; the live packet and alert tables do not."
-)
+
+# ---------------- LIVE MONITORING ----------------
+
+elif page == "Live Monitoring":
+
+    st.title("📡 Live Network Monitoring")
+
+    st.success("Dashboard is running in demo mode.")
+
+    if st.button("Generate Demo Packet"):
+        new_packet = {
+            "Time": datetime.now().strftime("%H:%M:%S"),
+            "Source IP": "192.168.1." + str(random.randint(2, 254)),
+            "Destination IP": "192.168.1.1",
+            "Protocol": random.choice(["TCP", "UDP", "ICMP"]),
+            "Prediction": random.choice(["BENIGN", "BENIGN", "DDoS"]),
+            "Size": random.randint(64, 1500)
+        }
+
+        st.session_state.packets.append(new_packet)
+        st.rerun()
+
+    df = pd.DataFrame(st.session_state.packets)
+    st.dataframe(df, use_container_width=True, hide_index=True)
+
+
+# ---------------- ATTACK DETECTION ----------------
+
+elif page == "Attack Detection":
+
+    st.title("🚨 Attack Detection Center")
+
+    df = pd.DataFrame(st.session_state.packets)
+
+    suspicious = df[df["Prediction"] != "BENIGN"]
+
+    st.metric("Total Suspicious Packets", len(suspicious))
+
+    if len(suspicious) > 0:
+        st.error("Suspicious network activity detected!")
+        st.dataframe(suspicious, use_container_width=True)
+    else:
+        st.success("No attacks detected in the available packet data.")
+
+
+# ---------------- PACKET LOGS ----------------
+
+elif page == "Packet Logs":
+
+    st.title("📋 Network Packet Logs")
+
+    df = pd.DataFrame(st.session_state.packets)
+
+    st.dataframe(df, use_container_width=True, hide_index=True)
+
+    csv = df.to_csv(index=False).encode("utf-8")
+
+    st.download_button(
+        "Download Packet Logs",
+        csv,
+        "ai_ids_packet_logs.csv",
+        "text/csv"
+    )
+
+
+# ---------------- ABOUT ----------------
+
+elif page == "About Project":
+
+    st.title("About AI-IDS")
+
+    st.write("""
+    AI-Based Intrusion Detection System is a cybersecurity project
+    designed to monitor network traffic and identify suspicious
+    activities using Machine Learning.
+
+    **Technologies Used:**
+
+    - Python
+    - Streamlit
+    - Scikit-learn
+    - Random Forest Classifier
+    - CIC-IDS Dataset
+    - Scapy
+
+    **Machine Learning Model:**
+
+    Random Forest is used to classify network traffic
+    into benign and malicious categories.
+    """)
+
+    st.info("Developed as a BTech MDC Cybersecurity Project.")
