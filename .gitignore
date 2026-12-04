@@ -1,0 +1,9 @@
+﻿venv/
+venv2/
+__pycache__/
+*.pyc
+.env
+.streamlit/secrets.toml
+MachineLearningCVE/
+*.pcap
+*.pcapng
