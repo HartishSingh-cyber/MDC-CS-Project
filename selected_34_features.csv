@@ -1,0 +1,35 @@
+Feature
+Fwd Packet Length Mean
+Avg Fwd Segment Size
+Fwd Packet Length Max
+Init_Win_bytes_forward
+act_data_pkt_fwd
+Subflow Fwd Bytes
+Bwd Packet Length Max
+Avg Bwd Segment Size
+Bwd Packet Length Std
+Fwd Header Length.1
+Total Length of Fwd Packets
+Fwd Header Length
+Bwd Header Length
+Fwd IAT Std
+Fwd IAT Total
+Bwd Packet Length Min
+Destination Port
+Subflow Fwd Packets
+Total Fwd Packets
+Fwd IAT Max
+Total Length of Bwd Packets
+Fwd IAT Mean
+Bwd Packet Length Mean
+Fwd Packet Length Std
+Average Packet Size
+Bwd Packets/s
+Subflow Bwd Packets
+Total Backward Packets
+Init_Win_bytes_backward
+Subflow Bwd Bytes
+Bwd IAT Max
+Flow IAT Std
+Max Packet Length
+Bwd IAT Total
